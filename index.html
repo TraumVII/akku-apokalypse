@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e11">
+<title>Akku-Apokalypse</title>
+<style>
+  :root {
+    --bg: #0b0e11;
+    --surface: #151a1f;
+    --text: #e8ece7;
+    --muted: #8d948c;
+    --accent: #e4a15a;
+    --danger: #e45a5a;
+    --critical: #ff2a2a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    transition: background 0.8s ease, filter 0.8s ease;
+  }
+
+  .container {
+    text-align: center;
+    max-width: 92vw;
+    padding: 1.5rem;
+    transition: transform 0.3s ease;
+  }
+
+  .percent {
+    font-size: clamp(6rem, 28vw, 14rem);
+    font-weight: 200;
+    letter-spacing: -0.04em;
+    line-height: 0.85;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.6s ease, text-shadow 0.6s ease, transform 0.4s ease;
+  }
+
+  .label {
+    font-size: 0.75rem;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    margin-bottom: 2rem;
+  }
+
+  .drama {
+    font-size: clamp(1.15rem, 4.2vw, 1.6rem);
+    line-height: 1.45;
+    max-width: 28ch;
+    margin: 0 auto;
+    font-weight: 400;
+    min-height: 4.5em;
+    transition: opacity 0.4s ease;
+  }
+
+  .sub {
+    margin-top: 1.8rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+
+  .charging {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 1.2rem);
+    right: 1.2rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  .charging.visible { opacity: 1; }
+
+  body.mid { background: #140e0e; }
+  body.low { background: #1a0a0a; }
+  body.critical { background: #220808; }
+
+  body.low .percent { color: var(--danger); text-shadow: 0 0 40px rgba(228,90,90,0.4); }
+  body.critical .percent { color: var(--critical); text-shadow: 0 0 60px rgba(255,42,42,0.6); }
+
+  body.shake .container {
+    animation: shake 0.5s ease-in-out infinite;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(3px); }
+  }
+
+  body.pulse .percent {
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+
+  body.critical .drama {
+    color: #ffcccc;
+    font-weight: 500;
+  }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.6) 100%);
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+
+  body.low .vignette { opacity: 0.6; }
+  body.critical .vignette { opacity: 1; }
+
+  .heartbeat {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at center, rgba(255,42,42,0.15) 0%, transparent 70%);
+    opacity: 0;
+  }
+
+  body.critical .heartbeat {
+    animation: heartbeat 1.4s ease-in-out infinite;
+  }
+
+  @keyframes heartbeat {
+    0%, 100% { opacity: 0; }
+    15% { opacity: 0.7; }
+    30% { opacity: 0; }
+    45% { opacity: 0.5; }
+    60% { opacity: 0; }
+  }
+
+  .hint {
+    position: absolute;
+    bottom: calc(env(safe-area-inset-bottom) + 1rem);
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    opacity: 0.6;
+  }
+</style>
+</head>
+<body>
+  <div class="vignette"></div>
+  <div class="heartbeat"></div>
+  <div class="charging" id="charging">Lädt</div>
+
+  <div class="container">
+    <div class="percent" id="percent">–</div>
+    <div class="label">verbleibend</div>
+    <div class="drama" id="drama">Warte auf den Akku…</div>
+    <div class="sub" id="sub"></div>
+  </div>
+
+  <div class="hint">Akku-Apokalypse · nur für die Dramatik</div>
+
+<script>
+const percentEl = document.getElementById('percent');
+const dramaEl = document.getElementById('drama');
+const subEl = document.getElementById('sub');
+const chargingEl = document.getElementById('charging');
+
+function getDrama(level) {
+  const p = Math.round(level * 100);
+
+  if (p >= 90) {
+    return {
+      text: "Oh, wie voll. Wie optimistisch. Wie völlig unnötig dramatisch im Moment. Genieß es, solange du noch kannst, du glücklicher Bastard.",
+      sub: "Noch alles im grünen Bereich. Noch."
+    };
+  }
+  if (p >= 75) {
+    return {
+      text: "Immer noch relativ entspannt. Aber irgendwo tief in dir weißt du schon, dass das nicht ewig so bleibt. Der Verfall hat bereits begonnen.",
+      sub: "Die Ruhe vor dem (selbstgemachten) Sturm."
+    };
+  }
+  if (p >= 60) {
+    return {
+      text: "Langsam wird’s interessant. Du merkst es noch nicht, aber dein Handy schon. Es zählt die Sekunden bis zum großen Auftritt.",
+      sub: "Noch kann man so tun, als wäre alles in Ordnung."
+    };
+  }
+  if (p >= 45) {
+    return {
+      text: "Die Hälfte ist weg. Einfach so. Verschwunden. Wie all die guten Vorsätze und die ungelesenen Nachrichten. Willkommen im Mittelakt.",
+      sub: "Der Punkt, an dem man anfängt, unruhig zu werden."
+    };
+  }
+  if (p >= 30) {
+    return {
+      text: "Jetzt wird’s ernst. Dein Handy fängt an, dich mit diesem stillen, vorwurfsvollen Blick anzusehen. Du weißt genau, was du getan hast.",
+      sub: "Die emotionalen Schulden werden fällig."
+    };
+  }
+  if (p >= 20) {
+    return {
+      text: "Zwanzig Prozent. Das ist der Moment, in dem selbst der optimistischste Mensch anfängt, Ladekabel zu suchen wie ein Verzweifelter. Dramatisch genug für dich?",
+      sub: "Die Fassade bröckelt."
+    };
+  }
+  if (p >= 15) {
+    return {
+      text: "Fünfzehn. Dein Handy flüstert dir jetzt schon Abschiedsworte zu. Es ist nicht wütend. Nur… enttäuscht. Und das ist schlimmer.",
+      sub: "Der erste Akt des Untergangs."
+    };
+  }
+  if (p >= 10) {
+    return {
+      text: "Zehn Prozent. Das ist nicht mehr „noch ein bisschen“. Das ist „bitte, bitte, bitte finde ein Kabel, bevor ich mich hier öffentlich demontiere“.",
+      sub: "Die Schamphase hat begonnen."
+    };
+  }
+  if (p >= 7) {
+    return {
+      text: "Sieben. Dein Handy hat angefangen, in der dritten Person über dich zu reden. „Er hat es kommen sehen und nichts getan.“ Klassiker.",
+      sub: "Sarkasmus ist jetzt die einzige Überlebensstrategie."
+    };
+  }
+  if (p >= 5) {
+    return {
+      text: "Fünf Prozent. Das ist der Moment, in dem das Universum kurz innehält und dich auslacht. Herzlichen Glückwunsch, du hast es geschafft.",
+      sub: "Die letzte Warnung, die du ignorieren wirst."
+    };
+  }
+  if (p >= 3) {
+    return {
+      text: "Drei Prozent. Dein Handy schreibt gerade sein Testament. Es vermacht dir alle ungelesenen Nachrichten und die Schuldgefühle.",
+      sub: "Es ist nicht mehr wütend. Es ist müde."
+    };
+  }
+  if (p >= 2) {
+    return {
+      text: "Zwei. Du spürst es jetzt auch. Dieses leise, theatralische Zittern. Das ist kein Bug. Das ist Kunst.",
+      sub: "Der letzte Atemzug vor dem Applaus."
+    };
+  }
+  if (p >= 1) {
+    return {
+      text: "Ein Prozent. Ein einziges, einsames Prozent. Es steht da wie der letzte Überlebende eines Films, den niemand sehen wollte. Und es weiß Bescheid.",
+      sub: "Das Finale. Ohne Nachspiel."
+    };
+  }
+  return {
+    text: "Null. Vorhang. Das Licht geht aus. Dein Handy hat sich verabschiedet – mit mehr Würde, als du es je hattest. Applaus.",
+    sub: "Ende. Oder Ladekabel. Deine Entscheidung."
+  };
+}
+
+function updateIntensity(p) {
+  document.body.classList.remove('mid', 'low', 'critical', 'shake', 'pulse');
+
+  if (p <= 5) {
+    document.body.classList.add('critical', 'shake', 'pulse');
+  } else if (p <= 15) {
+    document.body.classList.add('critical', 'pulse');
+  } else if (p <= 30) {
+    document.body.classList.add('low');
+  } else if (p <= 50) {
+    document.body.classList.add('mid');
+  }
+}
+
+function render(level, charging) {
+  const p = Math.round(level * 100);
+  percentEl.textContent = p;
+  const drama = getDrama(level);
+  dramaEl.textContent = drama.text;
+  subEl.textContent = drama.sub;
+  updateIntensity(p);
+
+  if (charging) {
+    chargingEl.classList.add('visible');
+  } else {
+    chargingEl.classList.remove('visible');
+  }
+}
+
+async function init() {
+  if (!navigator.getBattery) {
+    dramaEl.textContent = "Dein Browser verweigert mir den Zugang zum Akku. Wie passend. Wie dramatisch. Wie absolut unkooperativ.";
+    subEl.textContent = "Versuche es auf einem echten Handy.";
+    percentEl.textContent = "?";
+    return;
+  }
+
+  try {
+    const battery = await navigator.getBattery();
+
+    function update() {
+      render(battery.level, battery.charging);
+    }
+
+    update();
+
+    battery.addEventListener('levelchange', update);
+    battery.addEventListener('chargingchange', update);
+  } catch (err) {
+    dramaEl.textContent = "Irgendetwas ist schiefgelaufen. Wahrscheinlich, weil das Universum dich nicht leiden kann.";
+    percentEl.textContent = "–";
+  }
+}
+
+init();
+</script>
+</body>
+</html>

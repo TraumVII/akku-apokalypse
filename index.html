@@ -305,9 +305,7 @@ function render(level, charging) {
 
 async function init() {
   if (!navigator.getBattery) {
-    dramaEl.textContent = "Dein Browser verweigert mir den Zugang zum Akku. Wie passend. Wie dramatisch. Wie absolut unkooperativ.";
-    subEl.textContent = "Versuche es auf einem echten Handy.";
-    percentEl.textContent = "?";
+    initManual();
     return;
   }
 
@@ -326,6 +324,56 @@ async function init() {
     dramaEl.textContent = "Irgendetwas ist schiefgelaufen. Wahrscheinlich, weil das Universum dich nicht leiden kann.";
     percentEl.textContent = "–";
   }
+}
+
+function initManual() {
+  dramaEl.textContent = "Dein Browser verweigert mir den Zugang zum Akku. Wie passend. Wie dramatisch. Wie absolut unkooperativ.";
+  subEl.textContent = "Dann machen wir’s eben manuell. Zieh den Regler – und schau zu, wie es eskaliert.";
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '100';
+  slider.value = '42';
+  slider.style.cssText = "width:80%;margin:2rem auto 0.5rem;accent-color:#e4a15a;height:6px;";
+
+  const label = document.createElement('div');
+  label.style.cssText = "font-size:0.75rem;letter-spacing:0.2em;text-transform:uppercase;color:#8d948c;margin-top:0.4rem;";
+  label.textContent = "manuell einstellen";
+
+  const container = document.querySelector('.container');
+  container.appendChild(slider);
+  container.appendChild(label);
+
+  function updateFromSlider() {
+    const p = parseInt(slider.value, 10);
+    render(p / 100, false);
+  }
+  slider.addEventListener('input', updateFromSlider);
+  updateFromSlider();
+
+  const drainBtn = document.createElement('button');
+  drainBtn.textContent = 'Automatisch leer laufen lassen';
+  drainBtn.style.cssText = "margin-top:1.5rem;padding:0.7rem 1.2rem;background:transparent;border:1px solid #8d948c;color:#e8ece7;border-radius:999px;font-size:0.8rem;letter-spacing:0.05em;";
+  container.appendChild(drainBtn);
+
+  let draining = false;
+  drainBtn.addEventListener('click', () => {
+    if (draining) return;
+    draining = true;
+    drainBtn.textContent = 'Läuft…';
+    drainBtn.disabled = true;
+    let current = parseInt(slider.value, 10);
+    const interval = setInterval(() => {
+      current = Math.max(0, current - 1);
+      slider.value = current;
+      render(current / 100, false);
+      if (current <= 0) {
+        clearInterval(interval);
+        drainBtn.textContent = 'Fertig. Applaus.';
+      }
+    }, 700);
+  });
 }
 
 init();

@@ -328,13 +328,13 @@ async function init() {
 
 function initManual() {
   dramaEl.textContent = "Dein Browser verweigert mir den Zugang zum Akku. Wie passend. Wie dramatisch. Wie absolut unkooperativ.";
-  subEl.textContent = "Dann machen wir’s eben manuell. Zieh den Regler – und schau zu, wie es eskaliert.";
+  subEl.textContent = "Dann machen wir’s eben manuell. Zieh den Regler auf deinen echten Stand.";
 
   const slider = document.createElement('input');
   slider.type = 'range';
   slider.min = '0';
   slider.max = '100';
-  slider.value = '42';
+  slider.value = '100';
   slider.style.cssText = "width:80%;margin:2rem auto 0.5rem;accent-color:#e4a15a;height:6px;";
 
   const label = document.createElement('div');
